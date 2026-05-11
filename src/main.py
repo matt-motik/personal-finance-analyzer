@@ -1,0 +1,119 @@
+import questionary
+import sys
+
+def web_menu():
+    """Подменю настроек"""
+    menu_list = ["Главная", "События", "🔙 Назад"]
+    while True:
+        choice = questionary.select(
+            "Веб-страницы:",
+            choices=menu_list
+        ).ask()
+
+        match choice:
+            case "Главная":
+                print(f"=" * 60)
+                print(f"Вызвать функцию  проверки создания json для главной страницы")
+                print(f"=" * 60)
+            case "События":
+                print(f"=" * 60)
+                print(f"Вызвать функцию  проверки создания json для событий")
+                print(f"=" * 60)
+            case "🔙 Назад":
+                return
+
+def services_menu():
+    """Подменю профиля"""
+    menu_list = [
+        "Выгодные категории повышенного кешбэка",
+        "Инвесткопилка",
+        "Простой поиск",
+        "Поиск по телефонным номерам",
+        "Поиск переводов физическим лицам",
+        "🔙 Назад"
+    ]
+    while True:
+        choice = questionary.select(
+            "Сервисы",
+            choices=menu_list
+        ).ask()
+
+        match choice:
+            case "Выгодные категории повышенного кешбэка":
+                print(f"=" * 60)
+                print(f"Вызвать функцию  проверки Выгодные категории повышенного кешбэка")
+                print(f"=" * 60)
+            case "Инвесткопилка":
+                print(f"=" * 60)
+                print(f"Вызвать функцию  проверки Инвесткопилка")
+                print(f"=" * 60)
+            case "Простой поиск":
+                print(f"=" * 60)
+                print(f"Вызвать функцию  проверки Простой поиск")
+                print(f"=" * 60)
+            case "Поиск по телефонным номерам":
+                print(f"=" * 60)
+                print(f"Вызвать функцию  проверки Поиск по телефонным номерам")
+                print(f"=" * 60)
+            case "Поиск переводов физическим лицам":
+                print(f"=" * 60)
+                print(f"Вызвать функцию  проверки Поиск переводов физическим лицам")
+                print(f"=" * 60)
+            case "🔙 Назад":
+                return
+
+
+def reports_menu():
+    """Подменю профиля"""
+    menu_list = [
+        "Траты по категории",
+        "Траты по дням недели",
+        "Траты в рабочий/выходной день",
+        "🔙 Назад"
+    ]
+    while True:
+        choice = questionary.select(
+            "Отчеты",
+            choices=menu_list
+        ).ask()
+
+        match choice:
+            case "Траты по категории":
+                print(f"Вызвать функцию  проверки Траты по категории")
+            case "Траты по дням недели":
+                print(f"=" * 60)
+                print(f"Вызвать функцию  проверки Траты по дням недели")
+                print(f"=" * 60)
+            case "Траты в рабочий/выходной день":
+                print(f"="*60)
+                print(f"Вызвать функцию  проверки Траты в рабочий/выходной день")
+                print(f"=" * 60)
+            case "🔙 Назад":
+                return
+
+def main_menu():
+    """Главное меню"""
+    menu_list= ["Веб-страницы", "Сервисы", "Отчеты", "Выход"]
+    while True:
+        choice = questionary.select(
+            "Задачи по категориям:",
+            choices=menu_list
+        ).ask()
+
+        match choice:
+            case "Веб-страницы":
+                web_menu()
+            case "Сервисы":
+                services_menu()
+            case "Отчеты":
+                reports_menu()
+            case "Выход":
+                print("👋 До свидания!")
+                break
+
+if __name__ == "__main__":
+    try:
+        main_menu()
+    except KeyboardInterrupt:
+        print("\n👋 Прервано пользователем.")
+        sys.exit(0)
