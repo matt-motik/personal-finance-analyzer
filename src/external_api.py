@@ -1,15 +1,12 @@
 """Модуль для работы с внешними API."""
 
 import requests
-from requests import RequestException
+from requests import RequestException, ConnectTimeout, HTTPError
 import yfinance as yf
 
-# https://api.frankfurter.dev/v2/rates?base=RUB&quotes=USD,EUR
-res = [
-    {"date": "2026-05-11", "base": "RUB", "quote": "EUR", "rate": 0.01142},
-    {"date": "2026-05-11", "base": "RUB", "quote": "USD", "rate": 0.01344},
-]
+from logger_creator import create_logger
 
+logger = create_logger(__name__)
 
 def get_currency_rates(from_currency: list[str], to_currency: str = "RUB") -> list[dict[str, str | float]]:
     """Функция получения курса валют.
@@ -38,41 +35,52 @@ def get_currency_rates(from_currency: list[str], to_currency: str = "RUB") -> li
 
     url = f"https://api.frankfurter.dev/v2/rates?base={to_currency}&quotes={','.join(from_currency)}"
 
-    payload: dict[str, str | dict | float | bool] = {}
-    headers = {}
+    logger.info(f"Запрашиваем курсы валют у внешнего сервиса. URL: {url}")
 
     try:
-        response = requests.get(url, headers=headers, data=payload)
+        response = requests.get(url, headers={}, timeout=10)
+        logger.info(f"Ответ получен. status_code = {response.status_code}")
+    except ConnectTimeout as err:
+        logger.error(f"Таймаут при запросе курсов валют: {err}", exc_info=True)
+        raise ConnectTimeout("Превышено время ожидания сервера конвертации валют") from err
     except RequestException as err:
-        raise RequestException(f"Ошибка запроса: {err}")
+        logger.error(f"Сетевая ошибка при запросе курсов валют: {err}", exc_info=True)
+        raise RequestException(f"Ошибка подключения к серверу конвертации валют: {err}") from err
 
     match response.status_code:
         case 200:
-            data = response.json()
             try:
-                rates: list[dict[str, str | float]] = []
-                for d in data:
-                    rate: dict[str, str | float] = {"currency": d["quote"], "rate": round(1 / float(d["rate"]), 2)}
-                    rates.append(rate)
+                data = response.json()
+                rates: list[dict[str, str | float]] = [
+                    {"currency": item["quote"], "rate": round(1 / float(item["rate"]), 2)}
+                    for item in data
+                ]
+                logger.info(f"Курсы валют успешно получены: {rates}")
                 return rates
-            except KeyError as err:
-                raise RuntimeError("Ошибка: API изменил формат ответа") from err
+            except (KeyError, ValueError, TypeError) as err:
+                logger.error(f"Неожиданный формат ответа от API валют: {err}", exc_info=True)
+                raise RuntimeError("API конвертации валют изменил формат ответа") from err
         case 400:
-            raise RuntimeError("Ошибка запроса на сервер конвертации валюты")
+            logger.error("Ошибка 400: неверный запрос к API валют")
+            raise HTTPError("Неверный запрос к серверу конвертации валют", response=response)
         case 401:
-            raise RuntimeError("Ошибка авторизации на сервере конвертации валюты")
+            logger.error("Ошибка 401: неавторизованный запрос к API валют")
+            raise HTTPError("Ошибка авторизации на сервере конвертации валют", response=response)
         case 404:
-            raise RuntimeError("Нет такого адреса у конвертации валюты")
+            logger.error("Ошибка 404: эндпоинт API валют не найден")
+            raise HTTPError("Нет такого адреса у сервера конвертации валют", response=response)
         case 429:
-            raise RuntimeError("Слишком много запросов к серверу конвертации валюты")
+            logger.error("Ошибка 429: превышен лимит запросов к API валют")
+            raise HTTPError("Слишком много запросов к серверу конвертации валют", response=response)
+        case _ if response.status_code >= 500:
+            logger.error(f"Ошибка {response.status_code}: внутренняя ошибка сервера валют")
+            raise HTTPError("Внутренняя ошибка сервера конвертации валют", response=response)
         case _:
-            if response.status_code >= 500:
-                raise RuntimeError("Внутрення ошибка сервера конвертации валюты")
-            else:
-                raise RuntimeError(f"Ошибка конвертации валюты: статус {response.status_code}")
+            logger.error(f"Неизвестная ошибка API валют: статус {response.status_code}")
+            raise HTTPError(f"Ошибка конвертации валюты: статус {response.status_code}", response=response)
 
 
-def get_stock_rate(stock: str) -> float:
+def get_stock_rate(stock: str) -> float|None:
     """Функция получения курса акций.
 
     Args:
@@ -86,6 +94,15 @@ def get_stock_rate(stock: str) -> float:
         >>> print(get_stock_rate( "AAPL"))
         ... 150.12
     """
-    ticker = yf.Ticker(stock)
-    price = ticker.history(period="1d")["Close"].iloc[-1]
+    logger.info(f"Запрашиваем курс акции {stock} у внешнего сервиса.")
+    try:
+        ticker = yf.Ticker(stock)
+        price = ticker.history(period="1d")["Close"].iloc[-1]
+    except IndexError:
+        logger.warning(f"Нет данных закрытия по тикеру {stock}")
+        return None
+    except Exception as err:
+        logger.error(f"Сетевая ошибка при запросе курса акции {stock}: {err}", exc_info=True)
+        raise RequestException(f"Ошибка получения курса акции {stock}: {err}") from err
+    logger.info(f"Курс акции {stock} получен: {price}")
     return price

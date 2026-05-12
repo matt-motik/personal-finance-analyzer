@@ -9,8 +9,10 @@ from config import get_user_currencies
 from config import get_user_stocks
 from external_api import get_currency_rates
 from external_api import get_stock_rate
+from logger_creator import create_logger
 from utils import filter_by_date
 
+logger = create_logger(__name__)
 
 def get_greeting(date_str: str) -> str:
     """Возвращает приветствие в зависимости от времени суток.
@@ -21,15 +23,23 @@ def get_greeting(date_str: str) -> str:
     Returns:
         Приветствие: 'Доброе утро' / 'Добрый день' / 'Добрый вечер' / 'Доброй ночи'.
     """
-    time = datetime.datetime.strptime(date_str, "%Y-%m-%d %H:%M:%S").time()
-    if datetime.time(hour=6, minute=0) <= time < datetime.time(hour=12, minute=0):
-        return "Доброе утро"
-    elif datetime.time(hour=12, minute=0) <= time < datetime.time(hour=18, minute=0):
-        return "Добрый день"
-    elif datetime.time(hour=18, minute=0) <= time < datetime.time(hour=23, minute=0):
-        return "Добрый вечер"
+    logger.debug(f"Получена строка даты '{date_str}'")
+    greeting_str = ""
+    if not isinstance(date_str, str):
+        logger.warning("'date_str' должна быть строкой формата 'YYYY-MM-DD HH:MM:SS'")
+        greeting_str = "Добрый день"
     else:
-        return "Доброй ночи"
+        time = datetime.datetime.strptime(date_str, "%Y-%m-%d %H:%M:%S").time()
+        if datetime.time(hour=6, minute=0) <= time < datetime.time(hour=12, minute=0):
+            greeting_str = "Доброе утро"
+        elif datetime.time(hour=12, minute=0) <= time < datetime.time(hour=18, minute=0):
+            greeting_str = "Добрый день"
+        elif datetime.time(hour=18, minute=0) <= time < datetime.time(hour=23, minute=0):
+            greeting_str = "Добрый вечер"
+        else:
+            greeting_str = "Доброй ночи"
+    logger.debug(f"Приветствие: '{greeting_str}'")
+    return greeting_str
 
 
 def get_cards_info(operations: list[dict]) -> list[dict]:
@@ -44,20 +54,24 @@ def get_cards_info(operations: list[dict]) -> list[dict]:
         - total_spent: общая сумма расходов по карте
         - cashback: кешбэк (1 рубль на каждые 100 рублей расходов)
     """
+    logger.info("Группируем операции по картам и рассчитывает расходы и кешбэк.")
     if len(operations) == 0:
+        logger.info("Нет операций для группировки. Возвращаем []")
         return []
     df = pd.DataFrame(operations)
     expenses = df[df["Сумма операции"] < 0].copy()
     grouped = expenses.groupby("Номер карты")["Сумма операции"].sum().abs()
-    cards = []
-    for card_number, total in grouped.items():
-        cards.append(
-            {
-                "last_digits": str(card_number).replace("*", ""),
-                "total_spent": round(total, 2),
-                "cashback": round(total / 100, 2),
-            }
+    cards = list(
+        map(
+            lambda item: {
+                "last_digits": str(item[0]).replace("*", ""),
+                "total_spent": round(item[1], 2),
+                "cashback": round(item[1] / 100, 2),
+            },
+            grouped.items(),
         )
+    )
+    logger.info("Успешно сгруппировано.")
     return cards
 
 
@@ -75,7 +89,9 @@ def get_top_transactions(operations: list[dict], top_n: int = 5) -> list[dict]:
         - category: категория операции
         - description: описание операции
     """
+    logger.info(f"Ищем топ-{top_n} транзакций по сумме платежа.")
     if len(operations) == 0:
+        logger.info("Нет операций. Возвращаем []")
         return []
     df = pd.DataFrame(operations)
     top_df = (
@@ -86,8 +102,8 @@ def get_top_transactions(operations: list[dict], top_n: int = 5) -> list[dict]:
             ["date", "amount", "category", "description"]
         ]
     )
-
     transactions = top_df.to_dict(orient="records")
+    logger.info("Транзакции найдены, возвращаем.")
     return transactions
 
 
@@ -103,9 +119,11 @@ def get_currency_rates_for_view() -> list[dict]:
     """
     currency_list = get_user_currencies()
     try:
+        logger.info("Получаем текущие курсы валют.")
         result = get_currency_rates(currency_list, "RUB")
         return result
     except Exception as e:
+        logger.error(f"Не удалось получить курсы валют. {e}", exc_info=True)
         return []
 
 
@@ -121,9 +139,13 @@ def get_stock_prices_for_view() -> list[dict]:
     """
     stock_list = get_user_stocks()
     stock_prices = []
+    logger.info("Получаем текущие курсы акций.")
     for stock in stock_list:
-        stock_price = {"stock": stock, "price": round(get_stock_rate(stock), 2)}
-        stock_prices.append(stock_price)
+        try:
+            stock_price = {"stock": stock, "price": round(get_stock_rate(stock), 2)}
+            stock_prices.append(stock_price)
+        except Exception as e:
+            logger.error(f"Не удалось получить курс акции {stock} или нет данных по закрытию. {e}", exc_info=True)
     return stock_prices
 
 
@@ -171,17 +193,15 @@ def get_main_page_json(operations: list[dict], date_str: str) -> str:
         - currency_rates: курсы валют
         - stock_prices: цены акций
     """
-
-    # 1. Фильтрация по дате
-    # 2. Сборка словаря
-    # 3. json.dumps и возврат
     result = {}
+    logger.info("Формирует JSON-ответ для главной страницы.")
     result["greeting"] = get_greeting(date_str)
     filtered = filter_by_date(operations, date_str)
     result["cards"] = get_cards_info(filtered)
     result["top_transactions"] = get_top_transactions(filtered)
     result["currency_rates"] = get_currency_rates_for_view()
     result["stock_prices"] = get_stock_prices_for_view()
+    logger.info("Ответ для главной страницы сформирован.")
     return json.dumps(result, ensure_ascii=False, indent=4)
 
 
