@@ -1,0 +1,204 @@
+"""Модуль для формирования ответов веб-страниц."""
+
+import datetime
+import json
+
+import pandas as pd
+
+from config import get_user_currencies
+from config import get_user_stocks
+from external_api import get_currency_rates
+from external_api import get_stock_rate
+from utils import filter_by_date
+
+
+def get_greeting(date_str: str) -> str:
+    """Возвращает приветствие в зависимости от времени суток.
+
+    Args:
+        date_str: Строка с датой и временем в формате 'YYYY-MM-DD HH:MM:SS'.
+
+    Returns:
+        Приветствие: 'Доброе утро' / 'Добрый день' / 'Добрый вечер' / 'Доброй ночи'.
+    """
+    time = datetime.datetime.strptime(date_str, "%Y-%m-%d %H:%M:%S").time()
+    if datetime.time(hour=6, minute=0) <= time < datetime.time(hour=12, minute=0):
+        return "Доброе утро"
+    elif datetime.time(hour=12, minute=0) <= time < datetime.time(hour=18, minute=0):
+        return "Добрый день"
+    elif datetime.time(hour=18, minute=0) <= time < datetime.time(hour=23, minute=0):
+        return "Добрый вечер"
+    else:
+        return "Доброй ночи"
+
+
+def get_cards_info(operations: list[dict]) -> list[dict]:
+    """Группирует операции по картам и рассчитывает расходы и кешбэк.
+
+    Args:
+        operations: Список словарей с данными об операциях.
+
+    Returns:
+        Список словарей с ключами:
+        - last_digits: последние 4 цифры номера карты
+        - total_spent: общая сумма расходов по карте
+        - cashback: кешбэк (1 рубль на каждые 100 рублей расходов)
+    """
+    if len(operations) == 0:
+        return []
+    df = pd.DataFrame(operations)
+    expenses = df[df["Сумма операции"] < 0].copy()
+    grouped = expenses.groupby("Номер карты")["Сумма операции"].sum().abs()
+    cards = []
+    for card_number, total in grouped.items():
+        cards.append(
+            {
+                "last_digits": str(card_number).replace("*", ""),
+                "total_spent": round(total, 2),
+                "cashback": round(total / 100, 2),
+            }
+        )
+    return cards
+
+
+def get_top_transactions(operations: list[dict], top_n: int = 5) -> list[dict]:
+    """Возвращает топ-N транзакций по сумме платежа.
+
+    Args:
+        operations: Список словарей с данными об операциях.
+        top_n: Количество возвращаемых транзакций (по умолчанию 5).
+
+    Returns:
+        Список словарей с ключами:
+        - date: дата операции в формате 'dd.mm.yyyy'
+        - amount: сумма операции
+        - category: категория операции
+        - description: описание операции
+    """
+    if len(operations) == 0:
+        return []
+    df = pd.DataFrame(operations)
+    top_df = (
+        df.sort_values("Сумма операции", ascending=False)
+        .head(top_n)
+        .assign(date=lambda x: x["Дата операции"].str[:10])
+        .rename(columns={"Сумма операции": "amount", "Категория": "category", "Описание": "description"})[
+            ["date", "amount", "category", "description"]
+        ]
+    )
+
+    transactions = top_df.to_dict(orient="records")
+    return transactions
+
+
+def get_currency_rates_for_view() -> list[dict]:
+    """Получает текущие курсы валют из настроек пользователя через external_api.
+
+    Returns:
+        Список словарей с ключами:
+        - currency: код валюты (например, 'USD')
+        - rate: курс валюты к рублю (float > 0)
+
+        При ошибке API или отсутствии настроек возвращает пустой список.
+    """
+    currency_list = get_user_currencies()
+    try:
+        result = get_currency_rates(currency_list, "RUB")
+        return result
+    except Exception as e:
+        return []
+
+
+def get_stock_prices_for_view() -> list[dict]:
+    """Получает текущие цены акций S&P 500 из настроек пользователя через external_api.
+
+    Returns:
+        Список словарей с ключами:
+        - stock: тикер акции (например, 'AAPL')
+        - price: цена акции (float > 0)
+
+        При ошибке API или отсутствии настроек возвращает пустой список.
+    """
+    stock_list = get_user_stocks()
+    stock_prices = []
+    for stock in stock_list:
+        stock_price = {"stock": stock, "price": round(get_stock_rate(stock), 2)}
+        stock_prices.append(stock_price)
+    return stock_prices
+
+
+def get_expenses_info(operations: list[dict]) -> dict:
+    """Анализирует расходные операции и группирует по категориям.
+
+    Args:
+        operations: Список словарей с данными об операциях.
+
+    Returns:
+        Словарь с ключами:
+        - total_amount: общая сумма расходов (int)
+        - main: список из топ-7 категорий + 'Остальное', отсортированный по убыванию
+        - transfers_and_cash: список с категориями 'Наличные' и 'Переводы'
+    """
+    ...
+
+
+def get_income_info(operations: list[dict]) -> dict:
+    """Анализирует операции поступлений и группирует по категориям.
+
+    Args:
+        operations: Список словарей с данными об операциях.
+
+    Returns:
+        Словарь с ключами:
+        - total_amount: общая сумма поступлений (int)
+        - main: список категорий поступлений, отсортированный по убыванию
+    """
+    ...
+
+
+def get_main_page_json(operations: list[dict], date_str: str) -> str:
+    """Формирует JSON-ответ для главной страницы.
+
+    Args:
+        operations: Список словарей с данными об операциях.
+        date_str: Строка с датой и временем в формате 'YYYY-MM-DD HH:MM:SS'.
+
+    Returns:
+        JSON-строка с ключами:
+        - greeting: приветствие
+        - cards: информация по картам
+        - top_transactions: топ-5 транзакций
+        - currency_rates: курсы валют
+        - stock_prices: цены акций
+    """
+
+    # 1. Фильтрация по дате
+    # 2. Сборка словаря
+    # 3. json.dumps и возврат
+    result = {}
+    result["greeting"] = get_greeting(date_str)
+    filtered = filter_by_date(operations, date_str)
+    result["cards"] = get_cards_info(filtered)
+    result["top_transactions"] = get_top_transactions(filtered)
+    result["currency_rates"] = get_currency_rates_for_view()
+    result["stock_prices"] = get_stock_prices_for_view()
+    return json.dumps(result, ensure_ascii=False, indent=4)
+
+
+def get_events_json(operations: list[dict], date_str: str, period: str = "M") -> str:
+    """Формирует JSON-ответ для страницы событий.
+
+    Args:
+        operations: Список словарей с данными об операциях.
+        date_str: Строка с датой и временем в формате 'YYYY-MM-DD HH:MM:SS'.
+        period: Период группировки ('W' — неделя, 'M' — месяц, 'Y' — год, 'ALL' — все данные).
+            По умолчанию 'M'.
+
+    Returns:
+        JSON-строка с ключами:
+        - expenses: информация о расходах
+        - income: информация о поступлениях
+        - currency_rates: курсы валют
+        - stock_prices: цены акций
+    """
+    ...

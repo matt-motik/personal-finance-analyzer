@@ -1,12 +1,14 @@
 """Модуль реализующий вспомогательные функции."""
+
 import os
 
 import pandas as pd
 
-from config import get_data_dir
-from logger import create_logger
+from logger_creator import create_logger
+from path import get_data_dir
 
 logger = create_logger(__name__)
+
 
 def get_operations_excel(filepath: str) -> list[dict]:
     """Функция для считывания финансовых операций из Excel.
@@ -40,3 +42,54 @@ def get_operations_excel(filepath: str) -> list[dict]:
                 return []
     logger.error("Неверный путь. Возвращаем []")
     return []
+
+
+def filter_by_date(operations: list[dict], date_str: str, period: str = "M") -> list[dict]:
+    """Фильтрует операции по заданному периоду относительно переданной даты.
+
+    Args:
+        operations: Список словарей с данными об операциях.
+        date_str: Строка с датой и временем в формате 'YYYY-MM-DD HH:MM:SS'.
+        period: Период фильтрации:
+            'W' — с начала недели, на которую выпадает дата,
+            'M' — с начала месяца (по умолчанию),
+            'Y' — с начала года,
+            'ALL' — все операции до переданной даты.
+
+    Returns:
+        Отфильтрованный список операций в заданном диапазоне.
+    """
+    start_date = None
+    end_date = pd.to_datetime(date_str)
+    if period == "W":
+        start_date = end_date - pd.Timedelta(days=end_date.weekday())
+    elif period == "M":
+        start_date = end_date.replace(day=1)
+    elif period == "Y":
+        start_date = end_date.replace(day=1, month=1)
+    elif period == "ALL":
+        start_date = None
+
+    df = pd.DataFrame(operations)
+    if not pd.api.types.is_datetime64_any_dtype(df["Дата операции"]):
+        df["Дата операции"] = pd.to_datetime(df["Дата операции"], format="%d.%m.%Y %H:%M:%S", errors="coerce")
+
+    if start_date:
+        df = df[df["Дата операции"] >= pd.to_datetime(start_date)]
+    if end_date:
+        df = df[df["Дата операции"] <= pd.to_datetime(end_date)]
+    df["Дата операции"] = df["Дата операции"].dt.strftime("%d.%m.%Y %H:%M:%S")
+    df["Дата платежа"] = df["Дата платежа"].dt.strftime("%d.%m.%Y")
+    return df.to_dict(orient="records")
+
+
+def convert_date_format(date_str: str) -> str:
+    """Преобразует дату из формата 'YYYY-MM-DD HH:MM:SS' в 'dd.mm.yyyy'.
+
+    Args:
+        date_str: Строка с датой и временем в формате 'YYYY-MM-DD HH:MM:SS'.
+
+    Returns:
+        Строка с датой в формате 'dd.mm.yyyy'.
+    """
+    ...

@@ -1,10 +1,12 @@
 """Модуль реализующий создание логгера."""
+
 import logging
 import os
 
-from config import get_log_path
+from path import get_log_path
 
-def create_logger(name : str) -> logging.Logger:
+
+def create_logger(name: str) -> logging.Logger:
     """Функция для создания логгера.
 
     Args:
