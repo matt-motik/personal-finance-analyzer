@@ -82,6 +82,7 @@ def filter_by_date(operations: list[dict], date_str: str, period: str = "M") -> 
     Returns:
         Отфильтрованный список операций в заданном диапазоне.
     """
+    logger.info("Определяем дату начала периода")
     start_date = None
     end_date = pd.to_datetime(date_str)
     if period == "W":
@@ -94,15 +95,40 @@ def filter_by_date(operations: list[dict], date_str: str, period: str = "M") -> 
         start_date = None
 
     df = pd.DataFrame(operations)
+    logger.info("Преобразуем строковые даты в таймстемп.")
     if not pd.api.types.is_datetime64_any_dtype(df["Дата операции"]):
         df["Дата операции"] = pd.to_datetime(df["Дата операции"], format="%d.%m.%Y %H:%M:%S", errors="coerce")
-
+    logger.info("Фильтруем начало периода.")
     if start_date:
         df = df[df["Дата операции"] >= pd.to_datetime(start_date)]
+    logger.info("Фильтруем конец периода.")
     if end_date:
         df = df[df["Дата операции"] <= pd.to_datetime(end_date)]
+    logger.info("Преобразуем таймстемп в строковые даты.")
     df["Дата операции"] = df["Дата операции"].dt.strftime("%d.%m.%Y %H:%M:%S")
     df["Дата платежа"] = df["Дата платежа"].dt.strftime("%d.%m.%Y")
+    logger.info("Возвращаем отфильтрованные операции.")
+    return df.to_dict(orient="records")
+
+
+def filter_valid_operations(operations: list[dict]) -> list[dict]:
+    """Фильтрует операции, оставляя только успешные (статус 'OK').
+
+    Args:
+        operations: Список словарей с данными об операциях.
+
+    Returns:
+        Отфильтрованный список операций, где статус равен 'OK'.
+
+    Example:
+        >>> ops = [{"Статус": "OK", "Сумма": 100}, {"Статус": "FAILED", "Сумма": 200}]
+        >>> filter_valid_operations(ops)
+        [{"Статус": "OK", "Сумма": 100}]
+    """
+    logger.info("Фильтруем операции, оставляя только успешные (статус 'OK').")
+    df = pd.DataFrame(operations)
+    df = df[df["Статус"] == "OK"]
+    logger.info("Возвращаем отфильтрованные операции.")
     return df.to_dict(orient="records")
 
 

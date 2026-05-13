@@ -10,9 +10,10 @@ from config import get_user_stocks
 from external_api import get_currency_rates
 from external_api import get_stock_rate
 from logger_creator import create_logger
-from utils import filter_by_date, validate_datetime
+from utils import filter_by_date, validate_datetime, filter_valid_operations
 
 logger = create_logger(__name__)
+
 
 def get_greeting(date_str: str) -> str:
     """Возвращает приветствие в зависимости от времени суток.
@@ -161,7 +162,43 @@ def get_expenses_info(operations: list[dict]) -> dict:
         - main: список из топ-7 категорий + 'Остальное', отсортированный по убыванию
         - transfers_and_cash: список с категориями 'Наличные' и 'Переводы'
     """
-    ...
+    if len(operations) == 0:
+        logger.info("Нет операций для группировки. Возвращаем []")
+        return {"total_amount": 0, "main": [], "transfers_and_cash": []}
+    df = pd.DataFrame(operations)
+    expenses = df[df["Сумма операции"] < 0].copy()
+    total_amount = round(abs(expenses["Сумма операции"].sum()))
+    grouped = expenses.groupby("Категория")["Сумма операции"].sum().abs()
+    categories = list(
+        map(
+            lambda item: {
+                "category": str(item[0]),
+                "amount": round(item[1])
+            },
+            grouped.items(),
+        )
+    )
+    categories_expenses = list(filter(lambda cat: cat["category"] not in ["Наличные", "Переводы"], categories))
+    categories_expenses.sort(key=lambda x: x["amount"], reverse=True)
+    main_expenses = []
+    if len(categories_expenses) > 7:
+        main_expenses.extend(categories_expenses[:7])
+        other_expenses = {
+            "category": "Остальное",
+            "amount": round(sum(x["amount"] for x in categories_expenses[7:]))
+        }
+        main_expenses.append(other_expenses)
+    else:
+        main_expenses = categories_expenses
+
+    transfers_and_cash_categories = list(filter(lambda cat: cat["category"] in ["Наличные", "Переводы"], categories))
+    transfers_and_cash_categories.sort(key=lambda x: x["amount"], reverse=True)
+
+    return {
+        "total_amount": total_amount,
+        "main": main_expenses,
+        "transfers_and_cash": transfers_and_cash_categories
+    }
 
 
 def get_income_info(operations: list[dict]) -> dict:
@@ -175,7 +212,31 @@ def get_income_info(operations: list[dict]) -> dict:
         - total_amount: общая сумма поступлений (int)
         - main: список категорий поступлений, отсортированный по убыванию
     """
-    ...
+    if len(operations) == 0:
+        logger.info("Нет операций для группировки. Возвращаем []")
+        return {"total_amount": 0, "main": []}
+    if len(operations) == 0:
+        logger.info("Нет операций для группировки. Возвращаем []")
+        return {"total_amount": 0, "main": [], "transfers_and_cash": []}
+    df = pd.DataFrame(operations)
+    income = df[df["Сумма операции"] > 0].copy()
+    total_amount = round(abs(income["Сумма операции"].sum()))
+    grouped = income.groupby("Категория")["Сумма операции"].sum().abs()
+    categories = list(
+        map(
+            lambda item: {
+                "category": str(item[0]),
+                "amount": round(item[1])
+            },
+            grouped.items(),
+        )
+    )
+    categories.sort(key=lambda x: x["amount"], reverse=True)
+
+    return {
+        "total_amount": total_amount,
+        "main": categories,
+    }
 
 
 def get_main_page_json(operations: list[dict], date_str: str) -> str:
@@ -198,8 +259,9 @@ def get_main_page_json(operations: list[dict], date_str: str) -> str:
         return json.dumps({"error": "Неверный формат даты"}, ensure_ascii=False)
     result = {}
     logger.info("Формирует JSON-ответ для главной страницы.")
+    valid_operations = filter_valid_operations(operations)
     result["greeting"] = get_greeting(date_str)
-    filtered = filter_by_date(operations, date_str)
+    filtered = filter_by_date(valid_operations, date_str)
     result["cards"] = get_cards_info(filtered)
     result["top_transactions"] = get_top_transactions(filtered)
     result["currency_rates"] = get_currency_rates_for_view()
@@ -224,4 +286,16 @@ def get_events_json(operations: list[dict], date_str: str, period: str = "M") ->
         - currency_rates: курсы валют
         - stock_prices: цены акций
     """
-    ...
+    if not validate_datetime(date_str):
+        logger.warning(f"Невалидная дата: {date_str}")
+        return json.dumps({"error": "Неверный формат даты"}, ensure_ascii=False)
+    result = {}
+    logger.info("Формирует JSON-ответ для страницы событий.")
+    valid_operations = filter_valid_operations(operations)
+    filtered = filter_by_date(valid_operations, date_str, period)
+    result["expenses"] = get_expenses_info(filtered)
+    result["income"] = get_income_info(filtered)
+    result["currency_rates"] = get_currency_rates_for_view()
+    result["stock_prices"] = get_stock_prices_for_view()
+    logger.info("Ответ для страницы событий сформирован.")
+    return json.dumps(result, ensure_ascii=False, indent=4)

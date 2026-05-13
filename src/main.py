@@ -3,7 +3,7 @@ from datetime import datetime
 import questionary
 
 from utils import get_operations_excel, validate_datetime
-from views import get_main_page_json
+from views import get_main_page_json, get_events_json
 
 
 def enter_datetime() -> str:
@@ -25,6 +25,20 @@ def print_main_page_response() -> None:
     print(result)
 
 
+def print_events_response() -> None:
+    op = get_operations_excel("operations.xlsx")
+    date_str = enter_datetime()
+    period = questionary.select(
+        """Выберете период:
+W — неделя, на которую приходится дата;
+M — месяц, на который приходится дата;
+Y — год, на который приходится дата;
+ALL — все данные до указанной даты.""",
+        ["W", "M", "Y", "ALL"]).ask()
+    result = get_events_json(op, date_str, period)
+    print(result)
+
+
 def web_menu():
     """Подменю настроек"""
     menu_list = ["Главная", "События", "🔙 Назад"]
@@ -34,12 +48,11 @@ def web_menu():
         match choice:
             case "Главная":
                 print(f"=" * 60)
-                print(f"Вызвать функцию  проверки создания json для главной страницы")
                 print_main_page_response()
                 print(f"=" * 60)
             case "События":
                 print(f"=" * 60)
-                print(f"Вызвать функцию  проверки создания json для событий")
+                print_events_response()
                 print(f"=" * 60)
             case "🔙 Назад":
                 return
