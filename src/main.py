@@ -1,18 +1,9 @@
-from datetime import datetime
 import sys
-
+from datetime import datetime
 import questionary
 
-from utils import get_operations_excel
+from utils import get_operations_excel, validate_datetime
 from views import get_main_page_json
-
-
-def validate_datetime(text: str) -> bool:
-    try:
-        datetime.strptime(text.strip(), "%Y-%m-%d %H:%M:%S")
-        return True
-    except ValueError:
-        return False
 
 
 def enter_datetime() -> str:

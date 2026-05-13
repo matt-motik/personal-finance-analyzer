@@ -1,5 +1,5 @@
 """Модуль реализующий вспомогательные функции."""
-
+from datetime import datetime
 import os
 
 import pandas as pd
@@ -8,6 +8,29 @@ from logger_creator import create_logger
 from path import get_data_dir
 
 logger = create_logger(__name__)
+
+def validate_datetime(text: str | None) -> bool:
+    """Проверяет, соответствует ли строка формату даты 'YYYY-MM-DD HH:MM:SS'.
+
+    Args:
+        text: Строка для проверки или None.
+
+    Returns:
+        True, если строка соответствует формату, иначе False.
+
+    Example:
+        >>> validate_datetime("2025-05-13 12:30:00")
+        True
+        >>> validate_datetime("не дата")
+        False
+        >>> validate_datetime(None)
+        False
+    """
+    try:
+        datetime.strptime(text.strip(), "%Y-%m-%d %H:%M:%S")
+        return True
+    except ValueError:
+        return False
 
 
 def get_operations_excel(filepath: str) -> list[dict]:

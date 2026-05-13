@@ -10,7 +10,7 @@ from config import get_user_stocks
 from external_api import get_currency_rates
 from external_api import get_stock_rate
 from logger_creator import create_logger
-from utils import filter_by_date
+from utils import filter_by_date, validate_datetime
 
 logger = create_logger(__name__)
 
@@ -193,6 +193,9 @@ def get_main_page_json(operations: list[dict], date_str: str) -> str:
         - currency_rates: курсы валют
         - stock_prices: цены акций
     """
+    if not validate_datetime(date_str):
+        logger.warning(f"Невалидная дата: {date_str}")
+        return json.dumps({"error": "Неверный формат даты"}, ensure_ascii=False)
     result = {}
     logger.info("Формирует JSON-ответ для главной страницы.")
     result["greeting"] = get_greeting(date_str)

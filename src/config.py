@@ -18,19 +18,23 @@ def _load_user_settings() -> dict:
     if os.path.exists(filepath):
         logger.info(f"JSON-файла настроек '{filepath}' существует")
         logger.info(f"Открываем JSON-файл настроек '{filepath}' на чтение")
-        with open(filepath, "r", encoding="utf-8") as f:
-            try:
-                logger.debug("Читаем JSON-файл настроек")
-                settings = json.load(f)
-            except json.JSONDecodeError as err:
-                logger.error(f"Неверный формат JSON данных. Возвращаем {{}}. {str(err)}", exc_info=True)
-                return {}
-            if isinstance(settings, dict):
-                logger.info("Настройки успешно прочитаны'")
-                return settings
-            else:
-                logger.error("Данные не являются словарём. Возвращаем {}.")
-                return {}
+        try:
+            with open(filepath, "r", encoding="utf-8") as f:
+                try:
+                    logger.debug("Читаем JSON-файл настроек")
+                    settings = json.load(f)
+                except json.JSONDecodeError as err:
+                    logger.error(f"Неверный формат JSON данных. Возвращаем {{}}. {str(err)}", exc_info=True)
+                    return {}
+                if isinstance(settings, dict):
+                    logger.info("Настройки успешно прочитаны'")
+                    return settings
+                else:
+                    logger.error("Данные не являются словарём. Возвращаем {}.")
+                    return {}
+        except (OSError, PermissionError) as err:
+            logger.error(f"Не удалось прочитать файл настроек: {err}. Возвращаем {{}}.", exc_info=True)
+            return {}
     logger.error("Неверный путь к файлу. Возвращаем {}")
     return {}
 
