@@ -1,8 +1,11 @@
 import json
 import sys
 from datetime import datetime
+
+import pandas as pd
 import questionary
 
+from reports import spending_by_category, spending_by_weekday, spending_by_workday
 from services import get_best_cashback_categories, investment_bank, simple_search, search_by_phone, search_by_person
 from utils import get_operations_excel, validate_datetime, validate_int
 from views import get_main_page_json, get_events_json
@@ -150,6 +153,33 @@ def services_menu():
             case "🔙 Назад":
                 return
 
+def print_spending_by_category() -> None:
+    op = get_operations_excel("operations.xlsx")
+    df = pd.DataFrame(op)
+    date_str = enter_datetime("Введите год-месяц:")
+    category = questionary.text("Введите категорию для поиска:").ask()
+    if category is None or category.strip() == "":
+        print("Поиск отменён или пустая строка.")
+        return
+    result = spending_by_category( df, category, date_str )
+    print(result.to_json(orient="records", force_ascii=False, indent=4))
+
+
+def print_spending_by_weekday() -> None:
+    op = get_operations_excel("operations.xlsx")
+    df = pd.DataFrame(op)
+    date_str = enter_datetime("Введите год-месяц:")
+    result = spending_by_weekday( df, date_str )
+    print(result.to_json(orient="records", force_ascii=False, indent=4))
+
+
+def print_spending_by_workday() -> None:
+    op = get_operations_excel("operations.xlsx")
+    df = pd.DataFrame(op)
+    date_str = enter_datetime("Введите год-месяц:")
+    result = spending_by_workday( df, date_str )
+    print(result.to_json(orient="records", force_ascii=False, indent=4))
+
 
 def reports_menu():
     """Подменю профиля"""
@@ -159,14 +189,16 @@ def reports_menu():
 
         match choice:
             case "Траты по категории":
-                print(f"Вызвать функцию  проверки Траты по категории")
+                print(f"=" * 60)
+                print_spending_by_category()
+                print(f"=" * 60)
             case "Траты по дням недели":
                 print(f"=" * 60)
-                print(f"Вызвать функцию  проверки Траты по дням недели")
+                print_spending_by_weekday()
                 print(f"=" * 60)
             case "Траты в рабочий/выходной день":
                 print(f"=" * 60)
-                print(f"Вызвать функцию  проверки Траты в рабочий/выходной день")
+                print_spending_by_workday()
                 print(f"=" * 60)
             case "🔙 Назад":
                 return
