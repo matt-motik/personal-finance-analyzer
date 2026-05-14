@@ -27,7 +27,7 @@ def _load_user_settings() -> dict:
                     logger.error(f"Неверный формат JSON данных. Возвращаем {{}}. {str(err)}", exc_info=True)
                     return {}
                 if isinstance(settings, dict):
-                    logger.info("Настройки успешно прочитаны'")
+                    logger.info("Настройки успешно прочитаны")
                     return settings
                 else:
                     logger.error("Данные не являются словарём. Возвращаем {}.")

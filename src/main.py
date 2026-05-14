@@ -1,18 +1,20 @@
+import json
 import sys
 from datetime import datetime
 import questionary
 
-from utils import get_operations_excel, validate_datetime
+from services import get_best_cashback_categories, investment_bank, simple_search, search_by_phone, search_by_person
+from utils import get_operations_excel, validate_datetime, validate_int
 from views import get_main_page_json, get_events_json
 
 
-def enter_datetime() -> str:
+def enter_datetime(message:str = "Введите дату (ГГГГ-ММ-ДД ЧЧ:ММ:СС):", date_format: str = "%Y-%m-%d %H:%M:%S") -> str:
     while True:
         date_str = questionary.text(
-            "Введите дату (ГГГГ-ММ-ДД ЧЧ:ММ:СС):", default=datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            message, default=datetime.now().strftime(date_format)
         ).ask()
 
-        if validate_datetime(date_str):
+        if validate_datetime(date_str, date_format):
             return date_str
         else:
             print("❌ Неверный формат. Попробуйте ещё раз.\n")
@@ -58,6 +60,59 @@ def web_menu():
                 return
 
 
+def print_best_cashback_categories_response() -> None:
+    op = get_operations_excel("operations.xlsx")
+    year = questionary.text(
+        f"Введите год (2000 - {datetime.now().strftime('%Y')}):",
+        default=datetime.now().strftime("%Y"),
+        validate=lambda x: validate_int(x, 2000,
+                                        datetime.now().year) or f"❌ Введите целое число от 2000 до {datetime.now().strftime('%Y')}",
+    ).ask()
+    month = questionary.text(
+        "Введите номер месяца (1-12):",
+        default=datetime.now().strftime("%m"),
+        validate=lambda x: validate_int(x, 1, 12) or "❌ Введите целое число от 1 до 12",
+    ).ask()
+    if year is None or month is None:
+        print("Ввод отменён.")
+        return
+    result = get_best_cashback_categories(op, int(year), int(month))
+    print(json.dumps(result, ensure_ascii=False, indent=4))
+
+
+def print_investment_bank_response() -> None:
+    op = get_operations_excel("operations.xlsx")
+    date_str = enter_datetime("Введите год-месяц:",date_format = "%Y-%m")
+    limit = questionary.select(
+        "Выберете сумму округления:",
+        ["10", "50", "100"]).ask()
+    if limit is None:
+        print("Ввод отменён.")
+        return
+    result = investment_bank( date_str,op, int(limit))
+    print(result)
+
+def print_simple_search_response() -> None:
+    """Запрашивает строку поиска и выводит результат простого поиска."""
+    op = get_operations_excel("operations.xlsx")
+    query = questionary.text("Введите строку для поиска:").ask()
+    if query is None or query.strip() == "":
+        print("Поиск отменён или пустая строка.")
+        return
+    result = simple_search(op, query)
+    print(json.dumps(result, ensure_ascii=False, indent=4))
+
+def print_search_by_phone_response() -> None:
+    op = get_operations_excel("operations.xlsx")
+    result = search_by_phone(op)
+    print(json.dumps(result, ensure_ascii=False, indent=4))
+
+def print_search_by_person_response() -> None:
+    op = get_operations_excel("operations.xlsx")
+    result = search_by_person(op)
+    print(json.dumps(result, ensure_ascii=False, indent=4))
+
+
 def services_menu():
     """Подменю профиля"""
     menu_list = [
@@ -74,23 +129,23 @@ def services_menu():
         match choice:
             case "Выгодные категории повышенного кешбэка":
                 print(f"=" * 60)
-                print(f"Вызвать функцию  проверки Выгодные категории повышенного кешбэка")
+                print_best_cashback_categories_response()
                 print(f"=" * 60)
             case "Инвесткопилка":
                 print(f"=" * 60)
-                print(f"Вызвать функцию  проверки Инвесткопилка")
+                print_investment_bank_response()
                 print(f"=" * 60)
             case "Простой поиск":
                 print(f"=" * 60)
-                print(f"Вызвать функцию  проверки Простой поиск")
+                print_simple_search_response()
                 print(f"=" * 60)
             case "Поиск по телефонным номерам":
                 print(f"=" * 60)
-                print(f"Вызвать функцию  проверки Поиск по телефонным номерам")
+                print_search_by_phone_response()
                 print(f"=" * 60)
             case "Поиск переводов физическим лицам":
                 print(f"=" * 60)
-                print(f"Вызвать функцию  проверки Поиск переводов физическим лицам")
+                print_search_by_person_response()
                 print(f"=" * 60)
             case "🔙 Назад":
                 return

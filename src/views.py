@@ -178,18 +178,18 @@ def get_expenses_info(operations: list[dict]) -> dict:
             grouped.items(),
         )
     )
-    categories_expenses = list(filter(lambda cat: cat["category"] not in ["Наличные", "Переводы"], categories))
-    categories_expenses.sort(key=lambda x: x["amount"], reverse=True)
+#    categories_expenses = list(filter(lambda cat: cat["category"] not in ["Наличные", "Переводы"], categories))
+    categories.sort(key=lambda x: x["amount"], reverse=True)
     main_expenses = []
-    if len(categories_expenses) > 7:
-        main_expenses.extend(categories_expenses[:7])
+    if len(categories) > 7:
+        main_expenses.extend(categories[:7])
         other_expenses = {
             "category": "Остальное",
-            "amount": round(sum(x["amount"] for x in categories_expenses[7:]))
+            "amount": round(sum(x["amount"] for x in categories[7:]))
         }
         main_expenses.append(other_expenses)
     else:
-        main_expenses = categories_expenses
+        main_expenses = categories
 
     transfers_and_cash_categories = list(filter(lambda cat: cat["category"] in ["Наличные", "Переводы"], categories))
     transfers_and_cash_categories.sort(key=lambda x: x["amount"], reverse=True)
@@ -215,9 +215,7 @@ def get_income_info(operations: list[dict]) -> dict:
     if len(operations) == 0:
         logger.info("Нет операций для группировки. Возвращаем []")
         return {"total_amount": 0, "main": []}
-    if len(operations) == 0:
-        logger.info("Нет операций для группировки. Возвращаем []")
-        return {"total_amount": 0, "main": [], "transfers_and_cash": []}
+
     df = pd.DataFrame(operations)
     income = df[df["Сумма операции"] > 0].copy()
     total_amount = round(abs(income["Сумма операции"].sum()))
