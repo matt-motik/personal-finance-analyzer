@@ -24,7 +24,7 @@ from views import get_main_page_json
 
 
 def enter_datetime(
-    message: str = "Введите дату (ГГГГ-ММ-ДД ЧЧ:ММ:СС):", date_format: str = "%Y-%m-%d %H:%M:%S"
+        message: str = "Введите дату (ГГГГ-ММ-ДД ЧЧ:ММ:СС):", date_format: str = "%Y-%m-%d %H:%M:%S"
 ) -> str:
     """Ввод даты и времени."""
     while True:
@@ -61,11 +61,12 @@ ALL — все данные до указанной даты.""",
 
 
 def web_menu() -> None:
-    """Подменю настроек."""
+    """Подменю веб страниц."""
     menu_list = ["Главная", "События", "🔙 Назад"]
     while True:
         choice = questionary.select("Веб-страницы:", choices=menu_list).ask()
-
+        if choice is None:
+            return
         match choice:
             case "Главная":
                 print("=" * 60)
@@ -86,7 +87,7 @@ def print_best_cashback_categories_response() -> None:
         f"Введите год (2000 - {datetime.now().strftime('%Y')}):",
         default=datetime.now().strftime("%Y"),
         validate=lambda x: validate_int(x, 2000, datetime.now().year)
-        or f"❌ Введите целое число от 2000 до {datetime.now().strftime('%Y')}",
+                           or f"❌ Введите целое число от 2000 до {datetime.now().strftime('%Y')}",
     ).ask()
     month = questionary.text(
         "Введите номер месяца (1-12):",
@@ -138,7 +139,7 @@ def print_search_by_person_response() -> None:
 
 
 def services_menu() -> None:
-    """Подменю профиля."""
+    """Подменю сервисов."""
     menu_list = [
         "Выгодные категории повышенного кешбэка",
         "Инвесткопилка",
@@ -149,7 +150,8 @@ def services_menu() -> None:
     ]
     while True:
         choice = questionary.select("Сервисы", choices=menu_list).ask()
-
+        if choice is None:
+            return
         match choice:
             case "Выгодные категории повышенного кешбэка":
                 print("=" * 60)
@@ -207,11 +209,12 @@ def print_spending_by_workday() -> None:
 
 
 def reports_menu() -> None:
-    """Подменю профиля."""
+    """Подменю отчётов."""
     menu_list = ["Траты по категории", "Траты по дням недели", "Траты в рабочий/выходной день", "🔙 Назад"]
     while True:
         choice = questionary.select("Отчеты", choices=menu_list).ask()
-
+        if choice is None:
+            return
         match choice:
             case "Траты по категории":
                 print("=" * 60)
@@ -230,10 +233,12 @@ def reports_menu() -> None:
 
 
 def main_menu() -> None:
-    """Главное меню."""
     menu_list = ["Веб-страницы", "Сервисы", "Отчеты", "Выход"]
     while True:
         choice = questionary.select("Задачи по категориям:", choices=menu_list).ask()
+        if choice is None:
+            print("\n👋 До свидания!")
+            sys.exit(0)
 
         match choice:
             case "Веб-страницы":
@@ -245,6 +250,7 @@ def main_menu() -> None:
             case "Выход":
                 print("👋 До свидания!")
                 break
+
 
 
 if __name__ == "__main__":

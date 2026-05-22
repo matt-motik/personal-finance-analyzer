@@ -1,5 +1,5 @@
 """Модуль для работы с внешними API."""
-
+import pandas as pd
 import requests
 from requests import ConnectTimeout
 from requests import HTTPError
@@ -95,17 +95,29 @@ def get_stock_rate(stock: str) -> float | None:
         >>> print(get_stock_rate( "AAPL"))
         ... 150.12
     """
+    import logging
+    logging.getLogger("yfinance").setLevel(logging.CRITICAL)
     logger.info(f"Запрашиваем курс акции {stock} у внешнего сервиса.")
     try:
         ticker = yf.Ticker(stock)
-        # print(ticker.history.to_dict())
-        price = ticker.history(period="1d")["Close"].iloc[-1]
+        hist = ticker.history(period="1d")
+
+        if hist.empty or "Close" not in hist.columns:
+            logger.warning(f"Нет данных по тикеру {stock} (пустой ответ)")
+            return None
+
+        price = hist["Close"].iloc[-1]
+
+        if pd.isna(price):
+            logger.warning(f"Цена для тикера {stock} равна NaN")
+            return None
+
         price = round(float(price), 2)
     except IndexError:
         logger.warning(f"Нет данных закрытия по тикеру {stock}")
         return None
     except Exception as err:
         logger.error(f"Сетевая ошибка при запросе курса акции {stock}: {err}", exc_info=True)
-        raise RequestException(f"Ошибка получения курса акции {stock}: {err}") from err
+        return None
     logger.info(f"Курс акции {stock} получен: {price}")
     return price
