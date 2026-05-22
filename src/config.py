@@ -2,6 +2,8 @@
 
 import json
 import os
+from typing import Any
+from typing import cast
 
 from logger_creator import create_logger
 from path import get_root_dir
@@ -9,7 +11,7 @@ from path import get_root_dir
 logger = create_logger(__name__)
 
 
-def _load_user_settings() -> dict:
+def _load_user_settings() -> dict[str, Any]:
     """Функция для загрузки пользовательских настроек."""
     filename = "user_settings.json"
     filepath = os.path.join(get_root_dir(), filename)
@@ -43,11 +45,11 @@ def get_user_currencies() -> list[str]:
     """Функция для получения списка валют из настроек."""
     settings = _load_user_settings()
     user_currencies = settings.get("user_currencies", [])
-    return user_currencies
+    return cast(list[str], user_currencies)
 
 
 def get_user_stocks() -> list[str]:
     """Функция для получения списка тикеров акций из настроек."""
     settings = _load_user_settings()
     user_stocks = settings.get("user_stocks", [])
-    return user_stocks
+    return cast(list[str], user_stocks)

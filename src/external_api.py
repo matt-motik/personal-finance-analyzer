@@ -1,12 +1,15 @@
 """Модуль для работы с внешними API."""
 
 import requests
-from requests import RequestException, ConnectTimeout, HTTPError
+from requests import ConnectTimeout
+from requests import HTTPError
+from requests import RequestException
 import yfinance as yf
 
 from logger_creator import create_logger
 
 logger = create_logger(__name__)
+
 
 def get_currency_rates(from_currency: list[str], to_currency: str = "RUB") -> list[dict[str, str | float]]:
     """Функция получения курса валют.
@@ -32,7 +35,6 @@ def get_currency_rates(from_currency: list[str], to_currency: str = "RUB") -> li
                 }
             ]
     """
-
     url = f"https://api.frankfurter.dev/v2/rates?base={to_currency}&quotes={','.join(from_currency)}"
 
     logger.info(f"Запрашиваем курсы валют у внешнего сервиса. URL: {url}")
@@ -52,8 +54,7 @@ def get_currency_rates(from_currency: list[str], to_currency: str = "RUB") -> li
             try:
                 data = response.json()
                 rates: list[dict[str, str | float]] = [
-                    {"currency": item["quote"], "rate": round(1 / float(item["rate"]), 2)}
-                    for item in data
+                    {"currency": item["quote"], "rate": round(1 / float(item["rate"]), 2)} for item in data
                 ]
                 logger.info(f"Курсы валют успешно получены: {rates}")
                 return rates
@@ -80,7 +81,7 @@ def get_currency_rates(from_currency: list[str], to_currency: str = "RUB") -> li
             raise HTTPError(f"Ошибка конвертации валюты: статус {response.status_code}", response=response)
 
 
-def get_stock_rate(stock: str) -> float|None:
+def get_stock_rate(stock: str) -> float | None:
     """Функция получения курса акций.
 
     Args:
@@ -98,6 +99,7 @@ def get_stock_rate(stock: str) -> float|None:
     try:
         ticker = yf.Ticker(stock)
         price = ticker.history(period="1d")["Close"].iloc[-1]
+        price = round(float(price), 2)
     except IndexError:
         logger.warning(f"Нет данных закрытия по тикеру {stock}")
         return None

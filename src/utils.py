@@ -1,6 +1,6 @@
 """Модуль реализующий вспомогательные функции."""
+
 import calendar
-from builtins import isinstance
 from datetime import datetime
 import os
 
@@ -10,6 +10,7 @@ from logger_creator import create_logger
 from path import get_data_dir
 
 logger = create_logger(__name__)
+
 
 def validate_datetime(text: str | None, date_format: str = "%Y-%m-%d %H:%M:%S") -> bool:
     """Проверяет, соответствует ли строка формату даты 'YYYY-MM-DD HH:MM:SS'.
@@ -37,7 +38,8 @@ def validate_datetime(text: str | None, date_format: str = "%Y-%m-%d %H:%M:%S") 
     except ValueError:
         return False
 
-def validate_int(input_string: str, min_int: int = None, max_int: int = None) -> bool:
+
+def validate_int(input_string: str, min_int: int | None = None, max_int: int | None = None) -> bool:
     """Проверяет, является ли строка целым числом в заданном диапазоне.
 
     Args:
@@ -56,7 +58,7 @@ def validate_int(input_string: str, min_int: int = None, max_int: int = None) ->
         >>> validate_int(None)
         False
     """
-    if not input_string or not input_string.strip().isdigit():
+    if not isinstance(input_string, str) or not input_string.strip().isdigit():
         return False
     val = int(input_string.strip())
     if min_int is not None and val < min_int:
@@ -64,6 +66,7 @@ def validate_int(input_string: str, min_int: int = None, max_int: int = None) ->
     if max_int is not None and val > max_int:
         return False
     return True
+
 
 def get_operations_excel(filepath: str) -> list[dict]:
     """Функция для считывания финансовых операций из Excel.
@@ -100,13 +103,12 @@ def get_operations_excel(filepath: str) -> list[dict]:
 
 
 def get_last_day_of_month(year: int, month: int) -> str:
-    """
-    Возвращает последний день указанного месяца в формате 'YYYY-MM-DD'.
-    """
+    """Возвращает последний день указанного месяца в формате 'YYYY-MM-DD'."""
     # monthrange(year, month) возвращает (день недели первого дня, количество дней в месяце)
     last_day = calendar.monthrange(year, month)[1]
     last_date = datetime(year, month, last_day)
     return last_date.strftime("%Y-%m-%d")
+
 
 def filter_by_date(operations: list[dict], date_str: str, period: str = "M") -> list[dict]:
     """Фильтрует операции по заданному периоду относительно переданной даты.
@@ -151,6 +153,7 @@ def filter_by_date(operations: list[dict], date_str: str, period: str = "M") -> 
     logger.info("Возвращаем отфильтрованные операции.")
     return df.to_dict(orient="records")
 
+
 def convert_timestamps_to_str(df: pd.DataFrame) -> pd.DataFrame:
     """Конвертирует колонки с датами из Timestamp в строки нужного формата."""
     if "Дата операции" in df.columns and pd.api.types.is_datetime64_any_dtype(df["Дата операции"]):
@@ -179,15 +182,3 @@ def filter_valid_operations(operations: list[dict]) -> list[dict]:
     df = df[df["Статус"] == "OK"]
     logger.info("Возвращаем отфильтрованные операции.")
     return df.to_dict(orient="records")
-
-
-def convert_date_format(date_str: str) -> str:
-    """Преобразует дату из формата 'YYYY-MM-DD HH:MM:SS' в 'dd.mm.yyyy'.
-
-    Args:
-        date_str: Строка с датой и временем в формате 'YYYY-MM-DD HH:MM:SS'.
-
-    Returns:
-        Строка с датой в формате 'dd.mm.yyyy'.
-    """
-    ...

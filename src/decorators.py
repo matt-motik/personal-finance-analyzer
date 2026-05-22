@@ -1,9 +1,12 @@
 """Модуль для декораторов."""
-import json
-import os
+
 from datetime import datetime
 from functools import wraps
-from typing import Callable, Optional, Any, cast
+import os
+from typing import Any
+from typing import Callable
+from typing import Optional
+from typing import cast
 
 import pandas as pd
 
@@ -28,6 +31,7 @@ def report(filename: Optional[str] = None) -> Callable:
     Returns:
         Декорированная функция.
     """
+
     def decorator(func: Callable) -> Callable:
         """Декоратор для обёртки функции."""
 
@@ -45,10 +49,6 @@ def report(filename: Optional[str] = None) -> Callable:
                 fname = f"report_{func.__name__}_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.json"
                 filepath = os.path.join(directory, fname)
 
-            # if not os.path.exists(filepath):
-            #     with open(filepath, "w", encoding="utf-8") as f:
-            #         f.write("")
-
             def __print_or_write(file_str: str | None, message_str: str) -> None:
                 if file_str:
                     with open(file_str, "a", encoding="utf-8") as f:
@@ -58,7 +58,7 @@ def report(filename: Optional[str] = None) -> Callable:
 
             try:
 
-                result = cast(pd.DataFrame,func(*args, **kwargs))
+                result = cast(pd.DataFrame, func(*args, **kwargs))
                 message = result.to_json(orient="records", force_ascii=False, indent=4)
                 __print_or_write(filepath, message)
             except Exception as err:
@@ -71,5 +71,3 @@ def report(filename: Optional[str] = None) -> Callable:
         return wrapper
 
     return decorator
-
-

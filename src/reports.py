@@ -1,4 +1,5 @@
 """Модуль для формирования отчётов о расходах."""
+
 from datetime import datetime
 from typing import Optional
 
@@ -9,6 +10,7 @@ from logger_creator import create_logger
 from utils import validate_datetime
 
 logger = create_logger(__name__)
+
 
 @report()
 def spending_by_category(transactions: pd.DataFrame, category: str, date: Optional[str] = None) -> pd.DataFrame:
@@ -59,17 +61,28 @@ def spending_by_category(transactions: pd.DataFrame, category: str, date: Option
             transactions["Дата операции"], format="%d.%m.%Y %H:%M:%S", errors="coerce"
         )
 
-    filtered_transactions = transactions[
-        (transactions['Дата операции'] >= start_date)
-        & (transactions['Дата операции'] <= end_date)
-        & (transactions['Категория'] == category)
-        & (transactions['Сумма операции'] < 0)
-        ].rename(columns={"Дата операции": "date", "Сумма операции": "amount", "Категория": "category", "Описание": "description"})[
-            ["date", "amount", "category", "description"]].sort_values("date", ascending=False)
+    filtered_transactions = (
+        transactions[
+            (transactions["Дата операции"] >= start_date)
+            & (transactions["Дата операции"] <= end_date)
+            & (transactions["Категория"] == category)
+            & (transactions["Сумма операции"] < 0)
+        ]
+        .rename(
+            columns={
+                "Дата операции": "date",
+                "Сумма операции": "amount",
+                "Категория": "category",
+                "Описание": "description",
+            }
+        )[["date", "amount", "category", "description"]]
+        .sort_values("date", ascending=False)
+    )
 
     filtered_transactions["amount"] = filtered_transactions["amount"].abs()
     filtered_transactions["date"] = filtered_transactions["date"].dt.strftime("%d.%m.%Y %H:%M:%S")
     return filtered_transactions
+
 
 @report()
 def spending_by_weekday(transactions: pd.DataFrame, date: Optional[str] = None) -> pd.DataFrame:
@@ -87,7 +100,7 @@ def spending_by_weekday(transactions: pd.DataFrame, date: Optional[str] = None) 
     Example:
         >>> df = spending_by_weekday(transactions, '2025-05-14 12:00:00')
     """
-    logger.info(f"Формируем отчёт по средним тратам по дням недели за последние три месяца.")
+    logger.info("Формируем отчёт по средним тратам по дням недели за последние три месяца.")
     if not isinstance(transactions, pd.DataFrame):
         logger.error("transactions должны быть DataFrame. Возвращаем пустой DataFrame.")
         expected_columns = ["weekday", "average_spending"]
@@ -111,22 +124,25 @@ def spending_by_weekday(transactions: pd.DataFrame, date: Optional[str] = None) 
             transactions["Дата операции"], format="%d.%m.%Y %H:%M:%S", errors="coerce"
         )
 
-
     filtered_transactions = transactions[
-        (transactions['Дата операции'] >= start_date)
-        & (transactions['Дата операции'] <= end_date)
-        & (transactions['Сумма операции'] < 0)
-        ]
-    filtered_transactions['weekday'] = filtered_transactions['Дата операции'].dt.day_name(locale='ru_RU')
-    filtered_transactions['weekday_num'] = filtered_transactions['Дата операции'].dt.weekday
-    grouped = filtered_transactions.groupby(["weekday", "weekday_num"])["Сумма операции"].mean().abs().round(2).reset_index()
+        (transactions["Дата операции"] >= start_date)
+        & (transactions["Дата операции"] <= end_date)
+        & (transactions["Сумма операции"] < 0)
+    ]
+    filtered_transactions["weekday"] = filtered_transactions["Дата операции"].dt.day_name(locale="ru_RU")
+    filtered_transactions["weekday_num"] = filtered_transactions["Дата операции"].dt.weekday
+    grouped = (
+        filtered_transactions.groupby(["weekday", "weekday_num"])["Сумма операции"].mean().abs().round(2).reset_index()
+    )
 
-    sorted_transactions = grouped.sort_values(by='weekday_num', ascending=True)
+    sorted_transactions = grouped.sort_values(by="weekday_num", ascending=True)
 
     result = sorted_transactions.rename(columns={"Сумма операции": "average_spending"})[
-            ["weekday", "average_spending"]]
+        ["weekday", "average_spending"]
+    ]
 
     return result
+
 
 @report()
 def spending_by_workday(transactions: pd.DataFrame, date: Optional[str] = None) -> pd.DataFrame:
@@ -144,7 +160,7 @@ def spending_by_workday(transactions: pd.DataFrame, date: Optional[str] = None) 
     Example:
         >>> df = spending_by_workday(transactions, '2025-05-14 12:00:00')
     """
-    logger.info(f"Формируем отчёт по средним тратам в рабочие и выходные дни за последние три месяца.")
+    logger.info("Формируем отчёт по средним тратам в рабочие и выходные дни за последние три месяца.")
     if not isinstance(transactions, pd.DataFrame):
         logger.error("transactions должны быть DataFrame. Возвращаем пустой DataFrame.")
         expected_columns = ["day_type", "average_spending"]
@@ -168,19 +184,19 @@ def spending_by_workday(transactions: pd.DataFrame, date: Optional[str] = None) 
             transactions["Дата операции"], format="%d.%m.%Y %H:%M:%S", errors="coerce"
         )
 
-
     filtered_transactions = transactions[
-        (transactions['Дата операции'] >= start_date)
-        & (transactions['Дата операции'] <= end_date)
-        & (transactions['Сумма операции'] < 0)
-        ]
+        (transactions["Дата операции"] >= start_date)
+        & (transactions["Дата операции"] <= end_date)
+        & (transactions["Сумма операции"] < 0)
+    ]
 
     filtered_transactions = filtered_transactions.copy()
-    filtered_transactions['day_type'] = filtered_transactions['Дата операции'].dt.weekday.map(
-        lambda x: 'Рабочий день' if x < 5 else 'Выходной день'
+    filtered_transactions["day_type"] = filtered_transactions["Дата операции"].dt.weekday.map(
+        lambda x: "Рабочий день" if x < 5 else "Выходной день"
     )
     grouped = filtered_transactions.groupby("day_type")["Сумма операции"].mean().abs().round(2)
     result = grouped.reset_index().rename(columns={"Сумма операции": "average_spending"})[
-        ["day_type", "average_spending"]]
+        ["day_type", "average_spending"]
+    ]
 
     return result

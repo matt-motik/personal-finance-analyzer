@@ -1,12 +1,16 @@
 """Модуль для реализации сервисов."""
+
 import re
-from datetime import datetime, timedelta
+from typing import cast
 
 import pandas as pd
 
 from logger_creator import create_logger
-from utils import filter_valid_operations, filter_by_date, get_last_day_of_month, validate_datetime, \
-    convert_timestamps_to_str
+from utils import convert_timestamps_to_str
+from utils import filter_by_date
+from utils import filter_valid_operations
+from utils import get_last_day_of_month
+from utils import validate_datetime
 
 logger = create_logger(__name__)
 
@@ -32,25 +36,26 @@ def simple_search(operations: list[dict], query: str) -> list[dict]:
     if not isinstance(query, str):
         logger.error("Параметр запроса должен быть строкой. Возвращаем [].")
         return []
-    if query.strip() =="":
+    if query.strip() == "":
         logger.warning("Параметр запроса должен быть строкой отличной от пробелов. Возвращаем [].")
         return []
     query_lower = query.lower().strip()
 
     logger.info(f"Выполняем поиск по строке '{query_lower}'.")
-    result = list(filter(
-        lambda op: query_lower in str(op.get("Категория", "")).lower()
-                   or query_lower in str(op.get("Описание", "")).lower(),
-        operations
-    ))
+    result = list(
+        filter(
+            lambda op: query_lower in str(op.get("Категория", "")).lower()
+            or query_lower in str(op.get("Описание", "")).lower(),
+            operations,
+        )
+    )
 
     df = pd.DataFrame(result)
     df = convert_timestamps_to_str(df)
     result = df.to_dict(orient="records")
 
     logger.info(f"Найдено: {len(result)}.")
-    return result
-
+    return cast(list[dict], result)
 
 
 def search_by_phone(operations: list[dict]) -> list[dict]:
@@ -74,20 +79,15 @@ def search_by_phone(operations: list[dict]) -> list[dict]:
         logger.info("Нет операций для поиска. Возвращаем [].")
         return []
 
-    phone_pattern = re.compile(
-        r"(\+7|8)[\s\-\(]*\d{3}[\s\-\)]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2}"
-    )
-    logger.info(f"Выполняем поиск транзакций, содержащих мобильные номера в описании.")
-    result = list(filter(
-        lambda op: bool(phone_pattern.search(str(op.get("Описание", "")))),
-        operations
-    ))
+    phone_pattern = re.compile(r"(\+7|8)[\s\-\(]*\d{3}[\s\-\)]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2}")
+    logger.info("Выполняем поиск транзакций, содержащих мобильные номера в описании.")
+    result = list(filter(lambda op: bool(phone_pattern.search(str(op.get("Описание", "")))), operations))
 
     df = pd.DataFrame(result)
     df = convert_timestamps_to_str(df)
     result = df.to_dict(orient="records")
     logger.info(f"Найдено: {len(result)}.")
-    return result
+    return cast(list[dict], result)
 
 
 def search_by_person(operations: list[dict]) -> list[dict]:
@@ -109,21 +109,21 @@ def search_by_person(operations: list[dict]) -> list[dict]:
         logger.info("Нет операций для поиска. Возвращаем [].")
         return []
 
-    person_pattern = re.compile(
-        r"[А-Я][а-я]+\s[А-Я]\."
+    person_pattern = re.compile(r"[А-Я][а-я]+\s[А-Я]\.")
+    logger.info("Выполняем поиск транзакций переводов физическим лицам.")
+    result = list(
+        filter(
+            lambda op: op.get("Категория", "").lower() == "переводы"
+            and bool(person_pattern.search(str(op.get("Описание", "")))),
+            operations,
+        )
     )
-    logger.info(f"Выполняем поиск транзакций переводов физическим лицам.")
-    result = list(filter(
-        lambda op: op.get("Категория", "").lower() == "переводы" and bool(person_pattern.search(str(op.get("Описание", "")))),
-        operations
-    ))
 
     df = pd.DataFrame(result)
     df = convert_timestamps_to_str(df)
     result = df.to_dict(orient="records")
     logger.info(f"Найдено: {len(result)}.")
-    return result
-
+    return cast(list[dict], result)
 
 
 def get_best_cashback_categories(operations: list[dict], year: int, month: int) -> dict[str, float]:
@@ -160,13 +160,17 @@ def get_best_cashback_categories(operations: list[dict], year: int, month: int) 
     valid_operations = filter_valid_operations(operations)
     filtered = filter_by_date(valid_operations, date_str, period="M")
     df = pd.DataFrame.from_records(filtered)
-    cashback = df[df["Кэшбэк"] > 0].copy()
-    grouped = cashback.groupby("Категория")["Кэшбэк"].sum().abs().sort_values(ascending=False)
-    categories = dict(
-        map(
-            lambda item: (str(item[0]), round(item[1])),
-            grouped.items()
-        )
+    categories = cast(
+        dict[str, float],
+        dict(
+            df[df["Сумма операции"] < 0]
+            .assign(cashback=lambda x: x["Сумма операции"].abs() // 100)
+            .groupby("Категория")["cashback"]
+            .sum()
+            .sort_values(ascending=False)
+            .round()
+            .items()
+        ),
     )
     logger.info("Результат вычислен успешно.")
     return categories
