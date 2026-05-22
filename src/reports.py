@@ -12,7 +12,7 @@ from utils import validate_datetime
 logger = create_logger(__name__)
 
 
-@report("report_category")
+@report("report_category.json")
 def spending_by_category(transactions: pd.DataFrame, category: str, date: Optional[str] = None) -> pd.DataFrame:
     """Возвращает траты по заданной категории за последние три месяца.
 
