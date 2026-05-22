@@ -53,8 +53,6 @@ def report(filename: Optional[str] = None) -> Callable:
                 if file_str:
                     with open(file_str, "a", encoding="utf-8") as f:
                         f.write(message_str + "\n")
-                else:
-                    print(message_str)
 
             try:
 
