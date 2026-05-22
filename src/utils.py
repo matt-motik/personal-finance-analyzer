@@ -130,10 +130,13 @@ def filter_by_date(operations: list[dict], date_str: str, period: str = "M") -> 
     end_date = pd.to_datetime(date_str)
     if period == "W":
         start_date = end_date - pd.Timedelta(days=end_date.weekday())
+        start_date = start_date.replace(hour=0, minute=0, second=0, microsecond=0)
     elif period == "M":
         start_date = end_date.replace(day=1)
+        start_date = start_date.replace(hour=0, minute=0, second=0, microsecond=0)
     elif period == "Y":
         start_date = end_date.replace(day=1, month=1)
+        start_date = start_date.replace(hour=0, minute=0, second=0, microsecond=0)
     elif period == "ALL":
         start_date = None
 
@@ -141,6 +144,10 @@ def filter_by_date(operations: list[dict], date_str: str, period: str = "M") -> 
     logger.info("Преобразуем строковые даты в таймстемп.")
     if not pd.api.types.is_datetime64_any_dtype(df["Дата операции"]):
         df["Дата операции"] = pd.to_datetime(df["Дата операции"], format="%d.%m.%Y %H:%M:%S", errors="coerce")
+    if not pd.api.types.is_datetime64_any_dtype(df["Дата платежа"]):
+        df["Дата платежа"] = pd.to_datetime(df["Дата платежа"], format="%d.%m.%Y", errors="coerce")
+
+
     logger.info("Фильтруем начало периода.")
     if start_date:
         df = df[df["Дата операции"] >= pd.to_datetime(start_date)]
