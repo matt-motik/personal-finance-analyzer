@@ -98,6 +98,7 @@ def get_stock_rate(stock: str) -> float | None:
     logger.info(f"Запрашиваем курс акции {stock} у внешнего сервиса.")
     try:
         ticker = yf.Ticker(stock)
+        # print(ticker.history.to_dict())
         price = ticker.history(period="1d")["Close"].iloc[-1]
         price = round(float(price), 2)
     except IndexError:
