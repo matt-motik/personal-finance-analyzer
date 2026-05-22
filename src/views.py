@@ -94,6 +94,7 @@ def get_top_transactions(operations: list[dict], top_n: int = 5) -> list[dict]:
         logger.info("Нет операций. Возвращаем []")
         return []
     df = pd.DataFrame(operations)
+    df["Сумма операции"] = df["Сумма операции"].abs()
     top_df = (
         df.sort_values("Сумма операции", ascending=False)
         .head(top_n)

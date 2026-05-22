@@ -125,6 +125,10 @@ def filter_by_date(operations: list[dict], date_str: str, period: str = "M") -> 
     Returns:
         Отфильтрованный список операций в заданном диапазоне.
     """
+    if len(operations) == 0:
+        logger.info("Нет операций для фильтрации. Возвращаем []")
+        return []
+
     logger.info("Определяем дату начала периода")
     start_date = None
     end_date = pd.to_datetime(date_str)
@@ -184,6 +188,9 @@ def filter_valid_operations(operations: list[dict]) -> list[dict]:
         >>> filter_valid_operations(ops)
         [{"Статус": "OK", "Сумма": 100}]
     """
+    if len(operations) == 0:
+        logger.info("Нет операций для фильтрации. Возвращаем []")
+        return []
     logger.info("Фильтруем операции, оставляя только успешные (статус 'OK').")
     df = pd.DataFrame(operations)
     df = df[df["Статус"] == "OK"]
