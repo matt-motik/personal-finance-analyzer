@@ -113,9 +113,6 @@ def get_stock_rate(stock: str) -> float | None:
             return None
 
         price = round(float(price), 2)
-    except IndexError:
-        logger.warning(f"Нет данных закрытия по тикеру {stock}")
-        return None
     except Exception as err:
         logger.error(f"Сетевая ошибка при запросе курса акции {stock}: {err}", exc_info=True)
         return None
