@@ -77,3 +77,12 @@ def test_get_stock_rate_network_error(mock_ticker):
     mock_ticker.side_effect = Exception("Network error")
 
     assert get_stock_rate("AAPL") is None
+
+
+@patch("external_api.yf.Ticker")
+def test_get_stock_rate_nan_price(mock_ticker):
+    mock_history = pd.DataFrame({"Close": [float("nan")]})
+    mock_ticker_instance = mock_ticker.return_value
+    mock_ticker_instance.history.return_value = mock_history
+
+    assert get_stock_rate("AAPL") is None
