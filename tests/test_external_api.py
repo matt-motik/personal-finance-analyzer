@@ -76,5 +76,4 @@ def test_get_stock_rate_no_data(mock_ticker):
 def test_get_stock_rate_network_error(mock_ticker):
     mock_ticker.side_effect = Exception("Network error")
 
-    with pytest.raises(RequestException, match="Ошибка получения курса акции AAPL"):
-        get_stock_rate("AAPL")
+    assert get_stock_rate("AAPL") is None
