@@ -151,7 +151,6 @@ def filter_by_date(operations: list[dict], date_str: str, period: str = "M") -> 
     if not pd.api.types.is_datetime64_any_dtype(df["Дата платежа"]):
         df["Дата платежа"] = pd.to_datetime(df["Дата платежа"], format="%d.%m.%Y", errors="coerce")
 
-
     logger.info("Фильтруем начало периода.")
     if start_date:
         df = df[df["Дата операции"] >= pd.to_datetime(start_date)]
