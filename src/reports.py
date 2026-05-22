@@ -12,7 +12,7 @@ from utils import validate_datetime
 logger = create_logger(__name__)
 
 
-@report()
+@report("report_category")
 def spending_by_category(transactions: pd.DataFrame, category: str, date: Optional[str] = None) -> pd.DataFrame:
     """Возвращает траты по заданной категории за последние три месяца.
 
@@ -65,7 +65,7 @@ def spending_by_category(transactions: pd.DataFrame, category: str, date: Option
         transactions[
             (transactions["Дата операции"] >= start_date)
             & (transactions["Дата операции"] <= end_date)
-            & (transactions["Категория"] == category)
+            & (transactions["Категория"].str.lower() == category.lower())
             & (transactions["Сумма операции"] < 0)
         ]
         .rename(
